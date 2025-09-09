@@ -1,0 +1,71 @@
+# Cursor Rules for Data Modelling Project
+
+## Project Overview
+This is a hands-on data modelling session using DuckDB, dbt, and SQL to build dimensional data models and ETL pipelines with AI assistance.
+
+## Technology Stack
+- **DuckDB**: In-process analytical database
+- **dbt**: Data transformation tool
+- **SQL**: Primary query language
+- **Python**: For data processing scripts (if needed)
+
+## Code Standards
+
+### SQL Standards
+- Use snake_case for table and column names
+- Use UPPER_CASE for SQL keywords
+- Include meaningful comments explaining business logic
+- Format SQL with proper indentation (2 spaces)
+- Use descriptive aliases for tables and columns
+
+### dbt Conventions
+- Follow dbt's naming conventions
+- Use appropriate materialization strategies
+- Include proper documentation and tests
+- Organize models in logical folders (staging, intermediate, marts)
+
+### File Organization
+- Keep related files together
+- Use descriptive file names
+- Follow the established project structure
+- Include proper documentation headers
+
+## Data Modelling Guidelines
+
+### Dimensional Modelling
+- Design star schema with clear fact and dimension tables
+- Use surrogate keys for dimensions
+- Ensure proper grain definition
+- Include appropriate business keys
+
+### ETL Best Practices
+- Make transformations idempotent
+- Include data quality checks
+- Handle null values appropriately
+- Document data lineage
+
+## AI Assistant Guidelines
+
+### When Generating Code
+- Always explain the business logic behind the code
+- Include comments for complex transformations
+- Suggest improvements and optimizations
+- Consider performance implications
+
+### When Designing Models
+- Ask clarifying questions about business requirements
+- Suggest best practices for dimensional modelling
+- Consider query patterns and performance
+- Ensure models are maintainable and scalable
+
+### Documentation
+- Always include clear explanations
+- Provide examples where helpful
+- Document assumptions and limitations
+- Include setup and usage instructions
+
+## Quality Checks
+- Ensure all SQL is syntactically correct
+- Verify naming conventions are followed
+- Check that business logic is sound
+- Confirm documentation is complete and clear

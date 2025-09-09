@@ -1,0 +1,75 @@
+# Dependencies
+node_modules/
+venv/
+env/
+.venv/
+
+# Database files
+*.db
+*.duckdb
+*.sqlite
+*.sqlite3
+
+# Data files (large datasets)
+data/raw/
+data/processed/
+*.csv
+*.parquet
+*.json
+*.xlsx
+*.xls
+
+# dbt artifacts
+target/
+dbt_packages/
+logs/
+profiles.yml
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
