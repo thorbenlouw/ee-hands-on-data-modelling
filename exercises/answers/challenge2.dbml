@@ -1,0 +1,88 @@
+Project Elfriches_OMS {
+  database_type: "duckdb"
+  Note: 'Order Management System source model (cleaned).'
+}
+
+Table orders {
+  ord_id varchar [pk] // natural key
+  ord_ts timestamp
+  ord_sts_cd varchar
+  cust_ref varchar
+  bill_ccy_cd varchar
+  bill_amt decimal(12,2)
+  ship_addr_ref varchar
+  src_cd varchar
+  promo_ref varchar
+  gft_msg_txt varchar
+  upd_ts timestamp
+  row_op varchar
+  row_ver int
+}
+
+Table order_lines {
+  ord_id varchar
+  ln_id int
+  sku_ref varchar
+  qty_ord int
+  unit_amt decimal(12,2)
+  ln_disc_amt decimal(12,2)
+  tax_amt decimal(12,2)
+  cost_amt decimal(12,2)
+  ln_sts_cd varchar
+  upd_ts timestamp
+  row_op varchar
+  row_ver int
+
+  Note: 'Primary key is (ord_id, ln_id) logically; ln_id not globally unique.'
+  Indexes {
+    (ord_id)
+    (ord_id, ln_id)
+    (sku_ref)
+  }
+}
+
+Table shipments {
+  shp_id varchar [pk]
+  ord_id varchar
+  ln_id int
+  dc_cd varchar
+  carr_cd varchar
+  carr_svc_cd varchar
+  ship_ctry_iso varchar
+  ship_fee_amt decimal(12,2)
+  shp_ts timestamp
+  deliv_ts timestamp
+  promised_dt date
+  shp_trk_id varchar
+  shp_sts_cd varchar
+  upd_ts timestamp
+  row_op varchar
+  row_ver int
+
+  Indexes {
+    (ord_id, ln_id)
+    (shp_trk_id)
+  }
+}
+
+Table returns {
+  rtn_id varchar [pk]
+  ord_id varchar
+  ln_id int
+  qty_rtn int
+  rtn_rs_cd varchar
+  rtn_amt decimal(12,2)
+  rtn_ts timestamp
+  upd_ts timestamp
+  row_op varchar
+  row_ver int
+
+  Indexes {
+    (ord_id, ln_id)
+  }
+}
+
+Ref: orders.ord_id < order_lines.ord_id
+Ref: orders.ord_id < shipments.ord_id
+Ref: order_lines.(ord_id, ln_id) < shipments.(ord_id, ln_id)
+Ref: order_lines.(ord_id, ln_id) < returns.(ord_id, ln_id)

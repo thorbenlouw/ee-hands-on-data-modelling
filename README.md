@@ -114,3 +114,12 @@ This is a learning repository. Feel free to experiment and add your own examples
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+
+## Starting Jupyter notebooks
+
+`uv run jupter lab`
+
+open http://127.0.0.1:8888
+
+(token is in the terminal output)
