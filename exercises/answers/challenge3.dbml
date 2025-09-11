@@ -1,0 +1,309 @@
+Project Elfriches_Mart {
+  database_type: "duckdb"
+  Note: "Reference logical dimensional model for Elfriches retail mart (Kimball-style)."
+}
+
+/* =========================
+   Conformed dimensions
+   ========================= */
+
+Table dim_date {
+  date_key int [pk] // YYYYMMDD
+  date date [not null]
+  day_of_week int
+  day_name varchar
+  week_of_year int
+  iso_week int
+  month int
+  month_name varchar
+  quarter int
+  year int
+  fiscal_week int
+  fiscal_month int
+  fiscal_quarter int
+  fiscal_year int
+  is_weekend bool
+  Note: "Standard date dimension with fiscal attributes."
+}
+
+Table dim_customer {
+  customer_key int [pk, note: "Surrogate key (SCD2)."]
+  customer_bk varchar [not null, note: "Business key from CRM (e.g., cust_id)"]
+  email varchar
+  first_name varchar
+  last_name varchar
+  loyalty_tier varchar
+  phone varchar
+  country_iso varchar
+  created_ts timestamp
+  // SCD2
+  eff_start_ts timestamp [not null]
+  eff_end_ts timestamp
+  is_current bool [not null, default: true]
+  RecordHash varchar [note: "Optional change detection hash"]
+  Indexes {
+    (customer_bk, eff_end_ts)
+  }
+}
+
+Table dim_address {
+  address_key int [pk]
+  address_bk varchar
+  line1 varchar
+  line2 varchar
+  city varchar
+  region varchar
+  postal_code varchar
+  country_iso varchar
+  timezone varchar
+  // SCD1 (keep simple)
+}
+
+Table dim_product {
+  product_key int [pk, note: "Surrogate key (SCD2)."]
+  sku_bk varchar [not null, note: "SKU from PIM"]
+  product_name varchar
+  brand_name varchar
+  category_bk varchar
+  season varchar
+  color varchar
+  size varchar
+  cost_band varchar
+  // SCD2
+  eff_start_ts timestamp [not null]
+  eff_end_ts timestamp
+  is_current bool [not null, default: true]
+  RecordHash varchar
+  Indexes {
+    (sku_bk, eff_end_ts)
+  }
+}
+
+Table dim_category {
+  category_key int [pk, note: "Surrogate key (SCD2)."]
+  category_bk varchar [not null]
+  category_name varchar
+  parent_category_bk varchar
+  level int
+  path varchar
+  // SCD2
+  eff_start_ts timestamp [not null]
+  eff_end_ts timestamp
+  is_current bool [not null, default: true]
+  Indexes {
+    (category_bk, eff_end_ts)
+  }
+}
+
+Table dim_channel {
+  channel_key int [pk]
+  channel_code varchar [not null] // WEB, APP, PHONE, STORE
+  channel_name varchar
+  acquisition_source varchar
+  Note: "SCD1; derived from order source and/or session attribution."
+}
+
+Table dim_promo {
+  promo_key int [pk]
+  promo_code varchar [not null]
+  campaign_name varchar
+  start_date date
+  end_date date
+  discount_type varchar // PCT, AMOUNT, FREESHIP
+  discount_value decimal(12,2)
+  Note: "SCD1 for simplicity; promo_code collisions handled via bridge."
+}
+
+Table dim_payment_method {
+  payment_method_key int [pk]
+  method_code varchar // CARD, PAYPAL, WALLET
+  card_brand varchar
+  issuer_bin varchar
+  is_tokenized bool
+}
+
+Table dim_dc {
+  dc_key int [pk]
+  dc_code varchar [not null] // LON01, MAN02, ...
+  dc_name varchar
+  timezone varchar
+  country_iso varchar
+}
+
+Table dim_carrier {
+  carrier_key int [pk]
+  carrier_code varchar [not null] // PARCEX, ROCKET, ...
+  service_code varchar // STD, EXP, NDD, SAT
+  carrier_name varchar
+}
+
+/* Optional bridge for many-to-many order ↔ promo (if needed) */
+Table br_order_promo {
+  order_key int [not null]
+  promo_key int [not null]
+  promo_alloc_pct decimal(5,2) // allocate discount across lines
+  Note: "Use if orders can have multiple promo codes; otherwise keep single promo_key on facts."
+  Indexes {
+    (order_key, promo_key) [unique]
+  }
+}
+
+/* =========================
+   Facts
+   ========================= */
+
+Table fct_order_line {
+  order_line_key bigint [pk, note: "Optional surrogate; grain is 1 row per order line final state."]
+  // Foreign keys (surrogate)
+  order_key bigint [not null]
+  customer_key int
+  product_key int
+  category_key int
+  channel_key int
+  promo_key int
+  address_key int
+  date_key_ordered int
+  // Business refs (for lineage/debug)
+  ord_id varchar
+  ln_id int
+  sku_bk varchar
+  // Measures
+  quantity int
+  item_gross decimal(12,2)
+  item_discount decimal(12,2)
+  item_net decimal(12,2)
+  tax_amount decimal(12,2)
+  cost_amount decimal(12,2)
+  margin_amount decimal(12,2)
+  // Statuses / flags
+  line_status varchar // OPEN, SHIP, COMPLETE, CANC
+  is_cancelled bool
+  is_returned bool
+  // Audit
+  load_ts timestamp
+  src_row_ver int
+  Note: "Grain: one row per order line (after consolidating CDC). Handle late-arriving price changes."
+  Indexes {
+    (order_key)
+    (product_key)
+    (category_key)
+    (date_key_ordered)
+    (promo_key)
+  }
+}
+
+Table fct_payment {
+  payment_txn_key bigint [pk]
+  order_key bigint [not null]
+  customer_key int
+  payment_method_key int
+  date_key_payment int
+  // Business refs
+  payment_txn_id varchar
+  ord_id varchar
+  // Measures
+  auth_amount decimal(12,2)
+  captured_amount decimal(12,2)
+  fees_amount decimal(12,2)
+  fx_rate decimal(18,8)
+  fx_ccy varchar
+  chargeback_amount decimal(12,2)
+  // Audit
+  load_ts timestamp
+  src_row_ver int
+  Note: "Grain: one row per payment transaction (auth/capture/refund/chargeback events normalized)."
+  Indexes {
+    (order_key)
+    (payment_method_key)
+    (date_key_payment)
+  }
+}
+
+Table fct_shipment {
+  shipment_key bigint [pk]
+  order_key bigint [not null]
+  customer_key int
+  product_key int
+  dc_key int
+  carrier_key int
+  date_key_ship int
+  date_key_deliver int
+  // Business refs
+  shp_id varchar
+  ord_id varchar
+  ln_id int
+  // Measures
+  shipping_fee_charged decimal(12,2)
+  carrier_cost_est decimal(12,2)
+  delivery_days int
+  is_late bool
+  // Audit
+  load_ts timestamp
+  src_row_ver int
+  Note: "Grain: one row per parcel shipment (typically per order line)."
+  Indexes {
+    (order_key)
+    (dc_key)
+    (carrier_key)
+    (date_key_ship)
+  }
+}
+
+Table fct_inventory_snapshot {
+  inv_snap_key bigint [pk]
+  product_key int
+  dc_key int
+  date_key_snapshot int
+  // Measures
+  on_hand int
+  on_order int
+  allocated int
+  backorder int
+  // Audit
+  load_ts timestamp
+  Note: "Grain: DC-SKU per day snapshot."
+  Indexes {
+    (product_key, dc_key, date_key_snapshot) [unique]
+  }
+}
+
+/* =========================
+   Relationships
+   ========================= */
+
+Ref: fct_order_line.order_key > br_order_promo.order_key
+Ref: br_order_promo.promo_key > dim_promo.promo_key
+
+Ref: fct_order_line.customer_key > dim_customer.customer_key
+Ref: fct_order_line.product_key > dim_product.product_key
+Ref: fct_order_line.category_key > dim_category.category_key
+Ref: fct_order_line.channel_key > dim_channel.channel_key
+Ref: fct_order_line.promo_key > dim_promo.promo_key
+Ref: fct_order_line.address_key > dim_address.address_key
+Ref: fct_order_line.date_key_ordered > dim_date.date_key
+
+Ref: fct_payment.order_key > fct_order_line.order_key
+Ref: fct_payment.customer_key > dim_customer.customer_key
+Ref: fct_payment.payment_method_key > dim_payment_method.payment_method_key
+Ref: fct_payment.date_key_payment > dim_date.date_key
+
+Ref: fct_shipment.order_key > fct_order_line.order_key
+Ref: fct_shipment.customer_key > dim_customer.customer_key
+Ref: fct_shipment.product_key > dim_product.product_key
+Ref: fct_shipment.dc_key > dim_dc.dc_key
+Ref: fct_shipment.carrier_key > dim_carrier.carrier_key
+Ref: fct_shipment.date_key_ship > dim_date.date_key
+Ref: fct_shipment.date_key_deliver > dim_date.date_key
+
+Ref: fct_inventory_snapshot.product_key > dim_product.product_key
+Ref: fct_inventory_snapshot.dc_key > dim_dc.dc_key
+Ref: fct_inventory_snapshot.date_key_snapshot > dim_date.date_key
+
+/* =========================
+   Notes on conformance & SCD
+   =========================
+ - Conform product/category across all facts (dim_product joins to dim_category by current mapping in ETL).
+ - SCD2 dims (customer, product, category) use eff_start_ts/eff_end_ts/is_current; facts join to the version valid at event time.
+ - If you keep single promo per order/line, you may drop br_order_promo and rely on fct_order_line.promo_key.
+ - address_key can be derived from normalized shipping region/country mapping.
+*/
